@@ -43,6 +43,19 @@ local function hermes_cmd()
   return "hermes"
 end
 
+local function qoder_cmd()
+  prepend_path(vim.fn.expand("~/.npm-global/bin"))
+  prepend_path(vim.fn.expand("~/.local/bin"))
+
+  for _, name in ipairs({ "qodercli", "qoder" }) do
+    local cmd = vim.fn.exepath(name)
+    if cmd ~= "" then
+      return cmd
+    end
+  end
+  return "qodercli"
+end
+
 local proxy_env_keys = {
   "HTTP_PROXY",
   "HTTPS_PROXY",
@@ -174,11 +187,12 @@ local codex_layout = "right"
 local codex_tool_names = { "codex", "codex2", "codex3", "codex4" }
 local codex_ollama_tool_names = { "codex_ollama" }
 local hermes_tool_names = { "hermes", "hermes2", "hermes3", "hermes4" }
-local primary_ai_tool_names = { "codex", "codex_ollama", "hermes" }
+local primary_ai_tool_names = { "codex", "codex_ollama", "hermes", "qoder" }
 local ai_tool_names = {}
 vim.list_extend(ai_tool_names, codex_tool_names)
 vim.list_extend(ai_tool_names, codex_ollama_tool_names)
 vim.list_extend(ai_tool_names, hermes_tool_names)
+ai_tool_names[#ai_tool_names + 1] = "qoder"
 local active_ai_name = "codex"
 local active_ai_by_family = {
   codex = "codex",
@@ -234,6 +248,9 @@ end
 local function ai_tool_label(name)
   if name == "codex_ollama" then
     return "Codex Ollama"
+  end
+  if name == "qoder" then
+    return "Qoder CLI"
   end
 
   local hermes_index = name:match("^hermes(%d*)$")
@@ -790,6 +807,7 @@ end
 return {
   {
     "folke/sidekick.nvim",
+    cmd = { "Qoder" },
     config = function(_, opts)
       require("sidekick").setup(opts)
       apply_codex_panel_highlights()
@@ -829,6 +847,9 @@ return {
       vim.api.nvim_create_user_command("HermesNew", function()
         new_ai_tool("hermes", nil, true)
       end, { desc = "Start a new Sidekick Hermes CLI" })
+      vim.api.nvim_create_user_command("Qoder", function()
+        show_codex(codex_layout, true, "qoder")
+      end, { desc = "Show Sidekick Qoder CLI" })
       vim.api.nvim_create_user_command("CodexInlineQuestion", function()
         inline_code_question()
       end, { desc = "Ask active AI to answer the current comment inline" })
@@ -856,6 +877,13 @@ return {
           hermes2 = hermes_tool_config(),
           hermes3 = hermes_tool_config(),
           hermes4 = hermes_tool_config(),
+          qoder = {
+            cmd = { qoder_cmd() },
+            is_proc = [[\<qoder\(cli\)\?\>]],
+            resume = { "--resume" },
+            continue = { "--continue" },
+            url = false,
+          },
         },
         -- 不使用 sidekick 的 tmux/zellij 持久化，保持 AI CLI 直接运行在 Neovim split 里。
         mux = {
@@ -919,6 +947,14 @@ return {
         desc = "AI: toggle Hermes",
       },
       {
+        "<leader>aq",
+        function()
+          toggle_ai_tool("qoder", codex_layout, true)
+        end,
+        mode = { "n", "x" },
+        desc = "AI: toggle Qoder CLI",
+      },
+      {
         "<leader>ar",
         function()
           move_ai_panels("right")
@@ -941,20 +977,6 @@ return {
         end,
         mode = { "n", "x" },
         desc = "AI: toggle Sidekick AI CLI right/bottom",
-      },
-      {
-        "<leader>aq",
-        inline_code_question,
-        mode = { "n", "x" },
-        desc = "AI: answer current comment inline",
-      },
-      {
-        "<leader>aQ",
-        function()
-          inline_code_question({ before = 30, after = 80 })
-        end,
-        mode = { "n", "x" },
-        desc = "AI: answer current comment inline with more context",
       },
       {
         "<leader>ad",

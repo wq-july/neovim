@@ -8,7 +8,7 @@ return {
       search = true,   -- 显示搜索匹配位置
     },
     marks = {
-      Search = { color = "#CBA6F7" },
+      Search = { highlight = { fg = "#CBA6F7" } },
       GitAdd = { text = "┃" },
       GitChange = { text = "┃" },
       GitDelete = { text = "_" },
