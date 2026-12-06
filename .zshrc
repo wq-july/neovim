@@ -1,3 +1,9 @@
+# Kitty SSH compatibility: fall back when the remote host lacks Kitty terminfo.
+if [[ "${TERM:-}" == "xterm-kitty" ]] && command -v infocmp >/dev/null 2>&1 &&
+   ! infocmp -x xterm-kitty >/dev/null 2>&1; then
+  export TERM=xterm-256color
+fi
+
 export PATH="$HOME/bin:$HOME/.local/bin:$PATH"
 export ZSH="$HOME/.oh-my-zsh"
 ZSH_THEME="fino"
