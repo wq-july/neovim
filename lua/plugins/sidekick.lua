@@ -115,8 +115,17 @@ local function codex_proxy_env()
     return clear_codex_proxy_env()
   end
 
-  -- 保持和 ~/.zshrc 里的 proxy_on 默认值一致；Neovide 不会自动 source ~/.zshrc，所以这里单独给 Codex 进程注入代理。
-  local proxy_addr = vim.env.CODEX_PROXY_ADDR or "127.0.0.1:7898"
+  local proxy_addr = vim.env.CODEX_PROXY_ADDR
+  if not proxy_addr then
+    -- 读取和 Lazy.nvim、Zsh 共用的默认地址，桌面启动时也能生效。
+    local proxy_url = vim.trim(vim.fn.system({
+      "git", "config", "--global", "--includes", "--get-urlmatch", "http.proxy", "https://github.com/",
+    }))
+    proxy_addr = vim.v.shell_error == 0 and proxy_url:match("^http://(.+)$")
+    if not proxy_addr then
+      return clear_codex_proxy_env()
+    end
+  end
   local http_proxy = "http://" .. proxy_addr
   local socks_proxy = "socks5://" .. proxy_addr
   local no_proxy = vim.env.NO_PROXY or vim.env.no_proxy or "localhost,127.0.0.1,::1,100.84.29.6,172.26.120.128"

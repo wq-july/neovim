@@ -30,9 +30,20 @@ fi
 
 proxy_on() {
   local proxy_host="127.0.0.1"
-  local proxy_port="${PROXY_PORT:-7898}"
+  local proxy_port="${PROXY_PORT:-}"
   case $# in
-    0) ;;
+    0)
+      if [[ -z "$proxy_port" ]]; then
+        local proxy_url
+        if ! proxy_url=$(command git config --global --includes --get-urlmatch http.proxy https://github.com/); then
+          print -u2 -- 'GitHub proxy is missing from the global Git config'
+          return 2
+        fi
+        local proxy_addr="${proxy_url#http://}"
+        proxy_host="${proxy_addr%:*}"
+        proxy_port="${proxy_addr##*:}"
+      fi
+      ;;
     1) proxy_port="$1" ;;
     2) proxy_host="$1"; proxy_port="$2" ;;
     *) echo "Usage: proxy_on [port] | proxy_on <host> <port>" >&2; return 2 ;;
