@@ -1,6 +1,7 @@
 local transparent_enabled = false
+-- 窗口整体 95% 不透明。normal_opacity 保持 1.0，否则会和窗口透明度叠加（0.95×0.95≈0.90），看起来更透。
 local neovide_normal_opacity = 1.0
-local neovide_window_opacity = 1.0
+local neovide_window_opacity = 0.95
 
 local function is_neovide_gui()
   return vim.g.neovide or vim.env.NVIM_GUI == "neovide"
@@ -27,10 +28,10 @@ local function apply_neovide_window()
 
   vim.g.neovide_window_blurred = false
 
-  vim.g.neovide_floating_shadow = false
+  vim.g.neovide_floating_shadow = true
   vim.g.neovide_floating_z_height = 4
-  vim.g.neovide_floating_blur_amount_x = 0.0
-  vim.g.neovide_floating_blur_amount_y = 0.0
+  vim.g.neovide_floating_blur_amount_x = 2.0
+  vim.g.neovide_floating_blur_amount_y = 2.0
 end
 
 local function apply_diagnostic_overrides()
@@ -145,24 +146,24 @@ local function apply_vscode_overrides()
       highlight TabLine guibg=NONE ctermbg=NONE guifg=#a0a0a0
       highlight TabLineFill guibg=NONE ctermbg=NONE
       highlight TabLineSel guibg=NONE ctermbg=NONE guifg=#ffffff
-      highlight Pmenu guibg=#1e1e1e ctermbg=234
-      highlight PmenuExtra guibg=#1e1e1e ctermbg=234
-      highlight PmenuKind guibg=#1e1e1e ctermbg=234
+      highlight Pmenu guibg=#161616 ctermbg=234
+      highlight PmenuExtra guibg=#161616 ctermbg=234
+      highlight PmenuKind guibg=#161616 ctermbg=234
       highlight PmenuSbar guibg=NONE ctermbg=NONE
       highlight PmenuThumb guibg=#5f5f5f ctermbg=240
       highlight PmenuSel guibg=#333333 guifg=#ffffff ctermbg=236
-      highlight NormalFloat guibg=#1e1e1e ctermbg=234
-      highlight FloatBorder guibg=#1e1e1e ctermbg=234 guifg=#6f6f6f ctermfg=242
-      highlight FloatTitle guibg=#1e1e1e ctermbg=234 guifg=#e8e8e8
-      highlight NoicePopup guibg=#1e1e1e ctermbg=234
-      highlight NoicePopupBorder guibg=#1e1e1e ctermbg=234 guifg=#6f6f6f ctermfg=242
-      highlight BlinkCmpMenu guibg=#1e1e1e ctermbg=234
-      highlight BlinkCmpMenuBorder guibg=#1e1e1e ctermbg=234 guifg=#6f6f6f ctermfg=242
+      highlight NormalFloat guibg=#161616 ctermbg=234
+      highlight FloatBorder guibg=#161616 ctermbg=234 guifg=#6f6f6f ctermfg=242
+      highlight FloatTitle guibg=#161616 ctermbg=234 guifg=#e8e8e8
+      highlight NoicePopup guibg=#161616 ctermbg=234
+      highlight NoicePopupBorder guibg=#161616 ctermbg=234 guifg=#6f6f6f ctermfg=242
+      highlight BlinkCmpMenu guibg=#161616 ctermbg=234
+      highlight BlinkCmpMenuBorder guibg=#161616 ctermbg=234 guifg=#6f6f6f ctermfg=242
       highlight BlinkCmpMenuSelection guibg=#333333 guifg=#ffffff ctermbg=236
-      highlight BlinkCmpDoc guibg=#1e1e1e ctermbg=234
-      highlight BlinkCmpDocBorder guibg=#1e1e1e ctermbg=234 guifg=#6f6f6f ctermfg=242
-      highlight BlinkCmpSignatureHelp guibg=#1e1e1e ctermbg=234
-      highlight BlinkCmpSignatureHelpBorder guibg=#1e1e1e ctermbg=234 guifg=#6f6f6f ctermfg=242
+      highlight BlinkCmpDoc guibg=#161616 ctermbg=234
+      highlight BlinkCmpDocBorder guibg=#161616 ctermbg=234 guifg=#6f6f6f ctermfg=242
+      highlight BlinkCmpSignatureHelp guibg=#161616 ctermbg=234
+      highlight BlinkCmpSignatureHelpBorder guibg=#161616 ctermbg=234 guifg=#6f6f6f ctermfg=242
       highlight NvimTreeNormal guibg=NONE ctermbg=NONE
       highlight NvimTreeEndOfBuffer guibg=NONE ctermbg=NONE
       highlight NvimTreeVertSplit guibg=NONE ctermbg=NONE
@@ -170,50 +171,50 @@ local function apply_vscode_overrides()
 
     if vim.g.neovide then
       vim.cmd([[
-        highlight Normal guibg=#1e1e1e ctermbg=NONE guifg=#e8e8e8
-        highlight NormalNC guibg=#1b1b1b ctermbg=NONE guifg=#d4d4d4
+        highlight Normal guibg=#161616 ctermbg=NONE guifg=#e8e8e8
+        highlight NormalNC guibg=#161616 ctermbg=NONE guifg=#d4d4d4
       ]])
     end
   else
     -- 不透明主编辑区：需要纯专注、不想看到背景时使用。
     vim.cmd([[
-      highlight Normal guibg=#1e1e1e ctermbg=234
-      highlight NormalNC guibg=#1e1e1e ctermbg=234
+      highlight Normal guibg=#161616 ctermbg=234
+      highlight NormalNC guibg=#161616 ctermbg=234
       highlight VertSplit guibg=#3e3e42 ctermbg=237 guifg=#3e3e42 ctermfg=237
       highlight WinSeparator guibg=#3e3e42 ctermbg=237 guifg=#3e3e42 ctermfg=237
-      highlight SignColumn guibg=#1e1e1e ctermbg=234
-      highlight EndOfBuffer guibg=#1e1e1e ctermbg=234
-      highlight FoldColumn guibg=#1e1e1e ctermbg=234
-      highlight LineNr guibg=#1e1e1e ctermbg=234
-      highlight CursorLineNr guibg=#1e1e1e ctermbg=234
+      highlight SignColumn guibg=#161616 ctermbg=234
+      highlight EndOfBuffer guibg=#161616 ctermbg=234
+      highlight FoldColumn guibg=#161616 ctermbg=234
+      highlight LineNr guibg=#161616 ctermbg=234
+      highlight CursorLineNr guibg=#161616 ctermbg=234
 
       highlight NvimTreeNormal guibg=#252526 ctermbg=235
       highlight NvimTreeEndOfBuffer guibg=#252526 ctermbg=235
       highlight NvimTreeVertSplit guibg=#252526 ctermbg=235
 
-      highlight BufferLineBackground guibg=#1e1e1e ctermbg=234
-      highlight BufferLineFill guibg=#1e1e1e ctermbg=234
+      highlight BufferLineBackground guibg=#161616 ctermbg=234
+      highlight BufferLineFill guibg=#161616 ctermbg=234
 
-      highlight Pmenu guibg=#1e1e1e ctermbg=234
+      highlight Pmenu guibg=#161616 ctermbg=234
       highlight PmenuSel guibg=#094771 ctermbg=24
-      highlight NormalFloat guibg=#1e1e1e ctermbg=234
-      highlight FloatBorder guibg=#1e1e1e ctermbg=234 guifg=#3e3e42 ctermfg=237
-      highlight FloatTitle guibg=#1e1e1e ctermbg=234 guifg=#d4d4d4
-      highlight NoicePopup guibg=#1e1e1e ctermbg=234
-      highlight NoicePopupBorder guibg=#1e1e1e ctermbg=234 guifg=#3e3e42 ctermfg=237
-      highlight BlinkCmpMenu guibg=#1e1e1e ctermbg=234
-      highlight BlinkCmpMenuBorder guibg=#1e1e1e ctermbg=234 guifg=#3e3e42 ctermfg=237
+      highlight NormalFloat guibg=#161616 ctermbg=234
+      highlight FloatBorder guibg=#161616 ctermbg=234 guifg=#3e3e42 ctermfg=237
+      highlight FloatTitle guibg=#161616 ctermbg=234 guifg=#d4d4d4
+      highlight NoicePopup guibg=#161616 ctermbg=234
+      highlight NoicePopupBorder guibg=#161616 ctermbg=234 guifg=#3e3e42 ctermfg=237
+      highlight BlinkCmpMenu guibg=#161616 ctermbg=234
+      highlight BlinkCmpMenuBorder guibg=#161616 ctermbg=234 guifg=#3e3e42 ctermfg=237
       highlight BlinkCmpMenuSelection guibg=#094771 guifg=#ffffff ctermbg=24
-      highlight BlinkCmpDoc guibg=#1e1e1e ctermbg=234
-      highlight BlinkCmpDocBorder guibg=#1e1e1e ctermbg=234 guifg=#3e3e42 ctermfg=237
-      highlight BlinkCmpSignatureHelp guibg=#1e1e1e ctermbg=234
-      highlight BlinkCmpSignatureHelpBorder guibg=#1e1e1e ctermbg=234 guifg=#3e3e42 ctermfg=237
+      highlight BlinkCmpDoc guibg=#161616 ctermbg=234
+      highlight BlinkCmpDocBorder guibg=#161616 ctermbg=234 guifg=#3e3e42 ctermfg=237
+      highlight BlinkCmpSignatureHelp guibg=#161616 ctermbg=234
+      highlight BlinkCmpSignatureHelpBorder guibg=#161616 ctermbg=234 guifg=#3e3e42 ctermfg=237
 
-      highlight BufferCurrent guibg=#1e1e1e guifg=#ffffff
-      highlight BufferCurrentIndex guibg=#1e1e1e guifg=#569cd6
-      highlight BufferCurrentMod guibg=#1e1e1e guifg=#dcdcaa
-      highlight BufferCurrentSign guibg=#1e1e1e guifg=#569cd6
-      highlight BufferCurrentTarget guibg=#1e1e1e guifg=#f48771
+      highlight BufferCurrent guibg=#161616 guifg=#ffffff
+      highlight BufferCurrentIndex guibg=#161616 guifg=#569cd6
+      highlight BufferCurrentMod guibg=#161616 guifg=#dcdcaa
+      highlight BufferCurrentSign guibg=#161616 guifg=#569cd6
+      highlight BufferCurrentTarget guibg=#161616 guifg=#f48771
       highlight BufferVisible guibg=#252526 guifg=#cccccc
       highlight BufferVisibleIndex guibg=#252526 guifg=#569cd6
       highlight BufferVisibleMod guibg=#252526 guifg=#dcdcaa
@@ -224,8 +225,8 @@ local function apply_vscode_overrides()
       highlight BufferInactiveMod guibg=#2d2d30 guifg=#dcdcaa
       highlight BufferInactiveSign guibg=#2d2d30 guifg=#858585
       highlight BufferInactiveTarget guibg=#2d2d30 guifg=#f48771
-      highlight BufferTabpageFill guibg=#1e1e1e guifg=#1e1e1e
-      highlight BufferTabpages guibg=#1e1e1e guifg=#569cd6
+      highlight BufferTabpageFill guibg=#161616 guifg=#161616
+      highlight BufferTabpages guibg=#161616 guifg=#569cd6
     ]])
   end
 
@@ -244,7 +245,7 @@ return {
       italic_comments = false,
       disable_nvimtree_bg = false,
       terminal_colors = true,
-      color_overrides = {},
+      color_overrides = { vscBack = "#161616" },
       group_overrides = {},
     },
     config = function(_, opts)
@@ -272,6 +273,13 @@ return {
         transparent_enabled = not transparent_enabled
         apply_vscode_overrides()
         vim.notify("Transparent background " .. (transparent_enabled and "enabled" or "disabled"), vim.log.levels.INFO)
+      end, {})
+
+      -- 供配色选择器恢复默认：重设 vscode 并重新套用本文件的 override。
+      vim.api.nvim_create_user_command("ColorschemeRestore", function()
+        vim.o.background = "dark"
+        vim.cmd.colorscheme("vscode")
+        apply_vscode_overrides()
       end, {})
     end,
   },

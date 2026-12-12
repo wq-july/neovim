@@ -9,6 +9,63 @@
 local resize_opts = { silent = true }
 local Terminal = require("config.terminal")
 
+-- :resize / :vertical resize 会把相邻窗口一起缩放宽高，'winfixwidth'/'winfixheight'
+-- 只拦自动调整，拦不住显式 resize。侧边 AI 终端被改动尺寸会产生 SIGWINCH，
+-- CLI 重绘后滚动位置跳回顶部。这里在调整其他窗口时还原面板尺寸和阅读位置。
+local function sidekick_panes()
+  local wins = {}
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    if vim.w[win].sidekick_session_id then
+      wins[#wins + 1] = win
+    end
+  end
+  return wins
+end
+
+local function keep_sidekick_panes(cmd)
+  local current = vim.api.nvim_get_current_win()
+  local saved = {}
+  for _, win in ipairs(sidekick_panes()) do
+    saved[win] = {
+      width = vim.api.nvim_win_get_width(win),
+      height = vim.api.nvim_win_get_height(win),
+      view = vim.api.nvim_win_call(win, vim.fn.winsaveview),
+    }
+  end
+
+  if type(cmd) == "function" then
+    cmd()
+  else
+    vim.cmd(cmd)
+  end
+
+  if next(saved) == nil then
+    return
+  end
+
+  for win, size in pairs(saved) do
+    if win ~= current and vim.api.nvim_win_is_valid(win) then
+      if vim.api.nvim_win_get_width(win) ~= size.width then
+        pcall(vim.api.nvim_win_set_width, win, size.width)
+      end
+      if vim.api.nvim_win_get_height(win) ~= size.height then
+        pcall(vim.api.nvim_win_set_height, win, size.height)
+      end
+    end
+  end
+
+  -- 等布局和终端重绘稳定后，把滚动位置放回去
+  vim.defer_fn(function()
+    for win, size in pairs(saved) do
+      if vim.api.nvim_win_is_valid(win) then
+        pcall(vim.api.nvim_win_call, win, function()
+          vim.fn.winrestview(size.view)
+        end)
+      end
+    end
+  end, 60)
+end
+
 
 
 -- Ctrl+Space 在部分 SSH/tmux/终端链路里会被编码成 <Nul>/<C-@>。
@@ -37,29 +94,43 @@ for _, lhs in ipairs({ "<C-Space>", "<C-@>", "<Nul>" }) do
 end
 
 vim.keymap.set({ "n", "i", "t" }, "<M-h>", function()
-  vim.cmd("vertical resize -4")
+  keep_sidekick_panes("vertical resize -4")
 end, vim.tbl_extend("force", resize_opts, { desc = "Decrease window width" }))
 vim.keymap.set({ "n", "i", "t" }, "<M-l>", function()
-  vim.cmd("vertical resize +4")
+  keep_sidekick_panes("vertical resize +4")
 end, vim.tbl_extend("force", resize_opts, { desc = "Increase window width" }))
 vim.keymap.set({ "n", "i", "t" }, "<M-k>", function()
-  vim.cmd("resize -2")
+  keep_sidekick_panes("resize -2")
 end, vim.tbl_extend("force", resize_opts, { desc = "Decrease window height" }))
 vim.keymap.set({ "n", "i", "t" }, "<M-j>", function()
-  vim.cmd("resize +2")
+  keep_sidekick_panes("resize +2")
 end, vim.tbl_extend("force", resize_opts, { desc = "Increase window height" }))
 
+-- LazyVim 默认的 Ctrl+方向键 resize；同上去掉对侧边 AI 终端的干扰。
+vim.keymap.set("n", "<C-Left>", function()
+  keep_sidekick_panes("vertical resize -2")
+end, vim.tbl_extend("force", resize_opts, { desc = "Decrease Window Width" }))
+vim.keymap.set("n", "<C-Right>", function()
+  keep_sidekick_panes("vertical resize +2")
+end, vim.tbl_extend("force", resize_opts, { desc = "Increase Window Width" }))
+vim.keymap.set("n", "<C-Up>", function()
+  keep_sidekick_panes("resize +2")
+end, vim.tbl_extend("force", resize_opts, { desc = "Increase Window Height" }))
+vim.keymap.set("n", "<C-Down>", function()
+  keep_sidekick_panes("resize -2")
+end, vim.tbl_extend("force", resize_opts, { desc = "Decrease Window Height" }))
+
 vim.keymap.set("n", "<leader>rh", function()
-  vim.cmd("vertical resize -4")
+  keep_sidekick_panes("vertical resize -4")
 end, vim.tbl_extend("force", resize_opts, { desc = "Decrease window width" }))
 vim.keymap.set("n", "<leader>rl", function()
-  vim.cmd("vertical resize +4")
+  keep_sidekick_panes("vertical resize +4")
 end, vim.tbl_extend("force", resize_opts, { desc = "Increase window width" }))
 vim.keymap.set("n", "<leader>rk", function()
-  vim.cmd("resize -2")
+  keep_sidekick_panes("resize -2")
 end, vim.tbl_extend("force", resize_opts, { desc = "Decrease window height" }))
 vim.keymap.set("n", "<leader>rj", function()
-  vim.cmd("resize +2")
+  keep_sidekick_panes("resize +2")
 end, vim.tbl_extend("force", resize_opts, { desc = "Increase window height" }))
 
 vim.keymap.set({ "n", "t" }, "<C-/>", function()
@@ -89,10 +160,14 @@ end, { silent = true, desc = "Toggle terminal right/bottom" })
 -- 注意：不要在 Insert/Terminal 模式绑定 <leader> 开头的按键。
 -- <leader> 是空格；一旦 Insert/Terminal 存在 <Space> 前缀映射，普通空格输入会等待 timeoutlen，造成明显延迟。
 vim.keymap.set("n", "<leader>t-", function()
-  Terminal.resize(-4)
+  keep_sidekick_panes(function()
+    Terminal.resize(-4)
+  end)
 end, { silent = true, desc = "Shrink terminal panel" })
 vim.keymap.set("n", "<leader>t=", function()
-  Terminal.resize(4)
+  keep_sidekick_panes(function()
+    Terminal.resize(4)
+  end)
 end, { silent = true, desc = "Grow terminal panel" })
 
 vim.api.nvim_create_autocmd("FileType", {

@@ -4,6 +4,7 @@ local python_env = require("config.python_env")
 -- Each source tree therefore gets a clangd client with an explicit, mounted
 -- compile-database root. Other C/C++ projects keep their normal local clangd.
 local slam_workspace = vim.fn.expand("~/Project/slam")
+local gsd_workspace = vim.fn.expand("~/work/gsd_ws")
 local slam_roots = {
   { name = "slam-vins", path = slam_workspace .. "/VINS" },
   { name = "slam-orb-slam2", path = slam_workspace .. "/ORB_SLAM/ORB_SLAM2" },
@@ -74,7 +75,7 @@ end
 
 local function non_slam_clangd_root_dir(bufnr, on_dir)
   local file = vim.api.nvim_buf_get_name(bufnr)
-  if slam_root_for_file(file) or slam_root_for_header(file) then
+  if slam_root_for_file(file) or slam_root_for_header(file) or has_prefix(file, gsd_workspace) then
     return
   end
   clangd_root_dir(bufnr, on_dir)
@@ -114,6 +115,74 @@ vim.api.nvim_create_autocmd("FileType", {
 vim.api.nvim_create_user_command("SlamLspStart", function()
   start_slam_client(vim.api.nvim_get_current_buf())
 end, { desc = "Attach the current SLAM buffer after manually starting its container", force = true })
+
+-- GSD 工作区：clangd 跑在本地容器 wq-gsd-local 里，通过 docker exec stdio 连接。
+-- 容器把 /home/wq 挂到同一路径，compile_commands.json 的本地路径直接可用，无需路径映射。
+local function start_gsd_client(bufnr)
+  local file = vim.api.nvim_buf_get_name(bufnr)
+  if not has_prefix(file, gsd_workspace) then
+    return
+  end
+  vim.lsp.start({
+    name = "gsd-clangd",
+    cmd = { vim.fn.expand("~/work/scripts/gsd-clangd-local.sh") },
+    root_dir = gsd_workspace,
+    capabilities = require("blink.cmp").get_lsp_capabilities({ offsetEncoding = { "utf-16" } }, true),
+  }, { bufnr = bufnr })
+end
+local gsd_lsp_group = vim.api.nvim_create_augroup("GsdClangd", { clear = true })
+vim.api.nvim_create_autocmd("FileType", {
+  group = gsd_lsp_group,
+  pattern = { "c", "cpp", "objc", "objcpp", "cuda", "proto" },
+  callback = function(event)
+    start_gsd_client(event.buf)
+  end,
+})
+vim.api.nvim_create_user_command("GsdLspStart", function()
+  start_gsd_client(vim.api.nvim_get_current_buf())
+end, { desc = "Attach the current GSD buffer to the local container clangd", force = true })
+
+-- 只存在于容器里的文件（镜像系统头文件等）按需拉取为只读 buffer。
+local gsd_remote_only_patterns = {
+  "/opt/*",
+  "/usr/src/*",
+  "/usr/local/*",
+  gsd_workspace .. "/build*/*",
+  gsd_workspace .. "/install*/*",
+  gsd_workspace .. "/.native/*",
+  gsd_workspace .. "/opt/*",
+}
+vim.api.nvim_create_autocmd("BufReadCmd", {
+  group = gsd_lsp_group,
+  pattern = gsd_remote_only_patterns,
+  callback = function()
+    local bufnr = vim.api.nvim_get_current_buf()
+    local file = vim.api.nvim_buf_get_name(bufnr)
+    if vim.fn.filereadable(file) == 1 then
+      vim.cmd("silent keepalt read " .. vim.fn.fnameescape(file))
+    else
+      local out = vim.fn.system({
+        vim.fn.expand("~/work/scripts/gsd-cat-local.sh"),
+        file,
+      })
+      if vim.v.shell_error ~= 0 then
+        vim.notify("GSD: 无法读取容器内文件 " .. file, vim.log.levels.WARN)
+        return
+      end
+      local lines = vim.split(out, "\n", { plain = true })
+      if lines[#lines] == "" then
+        table.remove(lines)
+      end
+      vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+    end
+    vim.bo[bufnr].modifiable = false
+    vim.bo[bufnr].readonly = true
+    local ft = vim.filetype.match({ filename = file })
+    if ft then
+      vim.bo[bufnr].filetype = ft
+    end
+  end,
+})
 
 -- Keep the essential navigation keys available even when a LazyVim preset
 -- does not install its own LspAttach mappings.

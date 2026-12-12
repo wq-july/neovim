@@ -149,9 +149,9 @@ yy() {
 
 [[ -f /etc/profile.d/env.sh ]] && source /etc/profile.d/env.sh
 
-if [[ -x "$HOME/.local/bin/codex-ollama" ]]; then
-  unalias codex-ollama 2>/dev/null || true
-  codex-ollama() { command "$HOME/.local/bin/codex-ollama" "$@"; }
+if [[ -x "$HOME/.local/bin/codex-strata" ]]; then
+  unalias codex-strata 2>/dev/null || true
+  codex-strata() { command "$HOME/.local/bin/codex-strata" "$@"; }
 fi
 
 if [[ -x "$HOME/.local/bin/codex-gpt" ]]; then

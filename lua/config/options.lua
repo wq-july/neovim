@@ -37,6 +37,31 @@ if is_neovide_gui() then
   vim.g.neovide_padding_left = 0
   vim.g.neovide_padding_right = 0
   vim.opt.linespace = 0
+
+  -- 字体：主字体 JetBrainsMono Nerd Font；上下标回退 DejaVu Sans Mono（∑ᵢ₌₁ⁿ，等宽不留空隙）
+  -- 和 Noto Sans Math（𝑎𝒜 等数学字母），中文回退 AI楷；h13 为字号（嫌大改小）。
+  vim.o.guifont = "JetBrainsMono Nerd Font,DejaVu Sans Mono,Noto Sans Math,AI楷:h13"
+  -- 初始窗口 grid（列 x 行）；Neovide 据此推算初始窗口像素尺寸。
+  vim.o.columns = 160
+  vim.o.lines = 45
+
+  vim.g.neovide_hide_mouse_when_typing = true
+  -- false：每次按上面的 columns/lines 开窗，尺寸稳定；改 true 则记住手动调整后的尺寸。
+  vim.g.neovide_remember_window_size = false
+
+  -- 刷新率匹配当前显示器（两块屏现在都是 60Hz；笔记本屏切到 165Hz 后再调高）。
+  vim.g.neovide_refresh_rate = 60
+  vim.g.neovide_scroll_animation_length = 0.12
+
+  -- 默认光标动画 0.15s + 最大拖尾，连按 j/k 时拖尾会一直“追”光标，往上移动尤其明显。
+  -- 现在用 100ms 动画；trail_size=1.0（最大值）让光标头部立即到位，拖尾残影随动画时长拉长。
+  vim.g.neovide_cursor_animation_length = 0.1
+  vim.g.neovide_cursor_short_animation_length = 0.04
+  vim.g.neovide_cursor_trail_size = 1.0
+  vim.g.neovide_cursor_animate_in_insert_mode = false
+  vim.g.neovide_cursor_animate_command_line = false
+
+  vim.g.neovide_confirm_quit = true
 end
 
 local function configure_clipboard()

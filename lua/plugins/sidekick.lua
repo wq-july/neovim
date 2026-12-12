@@ -185,18 +185,18 @@ end
 
 local codex_layout = "right"
 local codex_tool_names = { "codex", "codex2", "codex3", "codex4" }
-local codex_ollama_tool_names = { "codex_ollama" }
+local codex_strata_tool_names = { "codex_strata" }
 local hermes_tool_names = { "hermes", "hermes2", "hermes3", "hermes4" }
-local primary_ai_tool_names = { "codex", "codex_ollama", "hermes", "qoder" }
+local primary_ai_tool_names = { "codex", "codex_strata", "hermes", "qoder" }
 local ai_tool_names = {}
 vim.list_extend(ai_tool_names, codex_tool_names)
-vim.list_extend(ai_tool_names, codex_ollama_tool_names)
+vim.list_extend(ai_tool_names, codex_strata_tool_names)
 vim.list_extend(ai_tool_names, hermes_tool_names)
 ai_tool_names[#ai_tool_names + 1] = "qoder"
 local active_ai_name = "codex"
 local active_ai_by_family = {
   codex = "codex",
-  ollama = "codex_ollama",
+  strata = "codex_strata",
   hermes = "hermes",
 }
 
@@ -213,20 +213,18 @@ local function codex_tool_config()
   }
 end
 
-local function codex_ollama_cmd()
-  local cmd = vim.fn.expand("~/.local/bin/codex-ollama")
-  return vim.fn.executable(cmd) == 1 and cmd or "codex-ollama"
+local function codex_strata_cmd()
+  local cmd = vim.fn.expand("~/.local/bin/codex-strata")
+  return vim.fn.executable(cmd) == 1 and cmd or "codex-strata"
 end
 
-local function codex_ollama_tool_config()
+local function codex_strata_tool_config()
   return {
-    cmd = { codex_ollama_cmd(), "--no-alt-screen" },
-    -- Local Ollama requests must bypass the proxy used by ChatGPT sign-in.
+    cmd = { codex_strata_cmd(), "--no-alt-screen" },
+    -- Strata lives on the tailnet; keep the ChatGPT sign-in proxy out of the way.
     env = clear_codex_proxy_env(),
     is_proc = function(_, proc)
-      return proc.cmd:find("codex-ollama", 1, true) ~= nil
-        or proc.cmd:find("-p ollama", 1, true) ~= nil
-        or proc.cmd:find("--profile ollama", 1, true) ~= nil
+      return proc.cmd:find("codex-strata", 1, true) ~= nil
     end,
     resume = { "resume" },
     continue = { "resume", "--last" },
@@ -246,8 +244,8 @@ local function hermes_tool_config()
 end
 
 local function ai_tool_label(name)
-  if name == "codex_ollama" then
-    return "Codex Ollama"
+  if name == "codex_strata" then
+    return "Codex Strata"
   end
   if name == "qoder" then
     return "Qoder CLI"
@@ -266,8 +264,8 @@ local function ai_tool_label(name)
 end
 
 local function ai_tool_family(name)
-  if name == "codex_ollama" then
-    return "ollama"
+  if name == "codex_strata" then
+    return "strata"
   end
   if name:match("^codex%d*$") then
     return "codex"
@@ -289,23 +287,40 @@ local function ai_family_tool_names(family)
   if family == "hermes" then
     return hermes_tool_names
   end
-  if family == "ollama" then
-    return codex_ollama_tool_names
+  if family == "strata" then
+    return codex_strata_tool_names
   end
   return codex_tool_names
 end
 
+local split_ratio = { width = 0.40, height = 0.30 }
+
 local function codex_split_opts(layout)
   return {
-    width = layout == "right" and 0.40 or 0,
-    height = layout == "bottom" and 0.30 or 0,
+    width = layout == "right" and split_ratio.width or 0,
+    height = layout == "bottom" and split_ratio.height or 0,
   }
 end
 
-local function codex_panel_wo()
+-- 面板贴在边缘时，sidekick 默认会把 <C-h/j/k/l> 透传给 CLI。
+-- codex 收到 <C-l> 会清屏并清空回滚历史（表现为“跳回最上方”），<C-j> 还会被当成换行。
+-- 这里改为永远只做窗口导航，边缘时原地不动。
+local function sidekick_nav(dir)
+  return function()
+    vim.schedule(function()
+      vim.cmd.wincmd(dir)
+    end)
+  end
+end
+
+local function codex_panel_wo(layout)
+  -- 固定主轴尺寸：打开/关闭文件树等其他窗口时不参与 equalalways 重排，
+  -- 避免终端窗口被改宽触发重排/CLI 重绘（表现为内容跳回顶部）。
+  -- winfix 只拦截自动调整，手动 :resize / nvim_win_set_width 仍然生效。
+  -- 左右布局固定宽度；上下布局固定高度，宽度跟随窗口缩放。
   return {
-    winfixwidth = false,
-    winfixheight = false,
+    winfixwidth = layout == "right" or layout == "left",
+    winfixheight = layout == "bottom" or layout == "top",
     winblend = 0,
     winhighlight = "Normal:Normal,NormalNC:NormalNC,EndOfBuffer:Normal,SignColumn:Normal",
   }
@@ -321,7 +336,7 @@ local function set_codex_config_layout(layout)
   local win = require("sidekick.config").cli.win
   win.layout = layout
   win.split = vim.tbl_deep_extend("force", win.split or {}, codex_split_opts(layout))
-  win.wo = vim.tbl_deep_extend("force", win.wo or {}, codex_panel_wo())
+  win.wo = vim.tbl_deep_extend("force", win.wo or {}, codex_panel_wo(layout))
 end
 
 local send_to_visible_ai
@@ -450,7 +465,7 @@ local function apply_codex_layout(layout)
 
       terminal.opts.layout = layout
       terminal.opts.split = vim.tbl_deep_extend("force", terminal.opts.split or {}, codex_split_opts(layout))
-      terminal.opts.wo = vim.tbl_deep_extend("force", terminal.opts.wo or {}, codex_panel_wo())
+      terminal.opts.wo = vim.tbl_deep_extend("force", terminal.opts.wo or {}, codex_panel_wo(layout))
 
       if was_open then
         terminal:show()
@@ -465,7 +480,7 @@ end
 local function set_ai_terminal_layout(terminal, layout)
   terminal.opts.layout = layout
   terminal.opts.split = vim.tbl_deep_extend("force", terminal.opts.split or {}, codex_split_opts(layout))
-  terminal.opts.wo = vim.tbl_deep_extend("force", terminal.opts.wo or {}, codex_panel_wo())
+  terminal.opts.wo = vim.tbl_deep_extend("force", terminal.opts.wo or {}, codex_panel_wo(layout))
 end
 
 local function sidekick_window_tool(win)
@@ -723,8 +738,8 @@ local function show_codex_slot(index, layout, focus)
   show_codex(layout, focus, name)
 end
 
-local function show_codex_ollama(layout, focus)
-  activate_ai_family("ollama", layout, focus)
+local function show_codex_strata(layout, focus)
+  activate_ai_family("strata", layout, focus)
 end
 
 local function show_hermes(layout, focus)
@@ -804,12 +819,52 @@ local function cycle_codex()
   show_codex(codex_layout, true, ai_tool_names[index])
 end
 
+-- 记住手动调整过的面板宽/高比例：hide() 关闭窗口前记录当前尺寸，
+-- 下次 show() 用记忆值重建 split，而不是回到默认的 40% / 30%。
+local function install_split_ratio_memory()
+  local Terminal = require("sidekick.cli.terminal")
+  if Terminal._user_split_ratio_hooked then
+    return
+  end
+  Terminal._user_split_ratio_hooked = true
+
+  local function remember(terminal)
+    if not (terminal and terminal.win and vim.api.nvim_win_is_valid(terminal.win)) then
+      return
+    end
+    local layout = (terminal.opts and terminal.opts.layout) or "right"
+    if layout == "right" or layout == "left" then
+      local frac = vim.api.nvim_win_get_width(terminal.win) / math.max(vim.o.columns, 1)
+      split_ratio.width = math.min(math.max(frac, 0.1), 0.9)
+    elseif layout == "bottom" or layout == "top" then
+      local frac = vim.api.nvim_win_get_height(terminal.win) / math.max(vim.o.lines, 1)
+      split_ratio.height = math.min(math.max(frac, 0.1), 0.9)
+    else
+      return
+    end
+
+    local split = { width = split_ratio.width, height = split_ratio.height }
+    local win_config = require("sidekick.config").cli.win
+    win_config.split = vim.tbl_deep_extend("force", win_config.split or {}, split)
+    for _, t in pairs(Terminal.terminals) do
+      t.opts.split = vim.tbl_deep_extend("force", t.opts.split or {}, split)
+    end
+  end
+
+  local orig_hide = Terminal.hide
+  Terminal.hide = function(self)
+    remember(self)
+    return orig_hide(self)
+  end
+end
+
 return {
   {
     "folke/sidekick.nvim",
     cmd = { "Qoder" },
     config = function(_, opts)
       require("sidekick").setup(opts)
+      install_split_ratio_memory()
       apply_codex_panel_highlights()
 
       vim.api.nvim_create_autocmd("ColorScheme", {
@@ -838,9 +893,9 @@ return {
       vim.api.nvim_create_user_command("AISelect", function()
         select_ai_tool()
       end, { desc = "Select active Sidekick AI CLI" })
-      vim.api.nvim_create_user_command("CodexOllama", function()
-        show_codex_ollama(codex_layout, true)
-      end, { desc = "Show Sidekick Codex Ollama CLI" })
+      vim.api.nvim_create_user_command("CodexStrata", function()
+        show_codex_strata(codex_layout, true)
+      end, { desc = "Show Sidekick Codex Strata CLI" })
       vim.api.nvim_create_user_command("Hermes", function()
         show_hermes(codex_layout, true)
       end, { desc = "Show Sidekick Hermes CLI" })
@@ -872,7 +927,7 @@ return {
           codex2 = codex_tool_config(),
           codex3 = codex_tool_config(),
           codex4 = codex_tool_config(),
-          codex_ollama = codex_ollama_tool_config(),
+          codex_strata = codex_strata_tool_config(),
           hermes = hermes_tool_config(),
           hermes2 = hermes_tool_config(),
           hermes3 = hermes_tool_config(),
@@ -892,9 +947,10 @@ return {
         },
         win = {
           -- 把 Sidekick CLI 当成一个普通 nvim split 使用，和普通窗口一样用 Ctrl-h/j/k/l 进出。
-          -- sidekick.nvim 默认会给 split 设置 winfixwidth/winfixheight；这里显式关闭，方便用 Ctrl-方向键调整 panel 大小。
+          -- 保持 winfixwidth/winfixheight，避免打开/关闭文件树等窗口时面板被自动重排。
+          -- 手动调整 panel 大小时 :resize 仍会生效（winfix 不拦截显式 resize）。
           wo = {
-            winfixwidth = false,
+            winfixwidth = true,
             winfixheight = false,
             winblend = 0,
             winhighlight = "Normal:Normal,NormalNC:NormalNC,EndOfBuffer:Normal,SignColumn:Normal",
@@ -905,10 +961,10 @@ return {
             height = 0,
           },
           keys = {
-            nav_left = { "<c-h>", "nav_left", expr = true, desc = "navigate to the left window" },
-            nav_down = { "<c-j>", "nav_down", expr = true, desc = "navigate to the below window" },
-            nav_up = { "<c-k>", "nav_up", expr = true, desc = "navigate to the above window" },
-            nav_right = { "<c-l>", "nav_right", expr = true, desc = "navigate to the right window" },
+            nav_left = { "<c-h>", sidekick_nav("h"), expr = true, desc = "navigate to the left window" },
+            nav_down = { "<c-j>", sidekick_nav("j"), expr = true, desc = "navigate to the below window" },
+            nav_up = { "<c-k>", sidekick_nav("k"), expr = true, desc = "navigate to the above window" },
+            nav_right = { "<c-l>", sidekick_nav("l"), expr = true, desc = "navigate to the right window" },
           },
         },
       },
@@ -933,10 +989,10 @@ return {
       {
         "<leader>ao",
         function()
-          toggle_ai_tool("codex_ollama", codex_layout, true)
+          toggle_ai_tool("codex_strata", codex_layout, true)
         end,
         mode = { "n", "x" },
-        desc = "AI: toggle Codex Ollama",
+        desc = "AI: toggle Codex Strata",
       },
       {
         "<leader>ah",
